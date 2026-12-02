@@ -1,12 +1,15 @@
 import datetime
 import pandas as pd
-import questionary
 from core.utils import (
     clear_screen,
     pause_screen,
     format_currency,
     fmt_date,
-    generate_sequential_id
+    generate_sequential_id,
+    print_header,
+    ask_select,
+    ask_text,
+    ask_confirm
 )
 from core.database import (
     load_users,
@@ -58,7 +61,7 @@ def validate_nama_lengkap(nama_lengkap):
 
 def get_text_input(prompt):
     while True:
-        value = questionary.text(prompt).ask()
+        value = ask_text(prompt)
         if value is None:
             return ""
         trimmed_value = value.strip()
@@ -68,7 +71,7 @@ def get_text_input(prompt):
 
 def get_password_input(prompt):
     while True:
-        value = questionary.text(prompt).ask()
+        value = ask_text(prompt)
         if value is None:
             return ""
         trimmed_value = value.strip()
@@ -79,20 +82,17 @@ def get_password_input(prompt):
 def buka_shift(user_session):
     while True:
         clear_screen()
-        box_width = 46
-        print("\n+" + "-" * box_width + "+")
-        print("|" + "BUKA SHIFT KASIR".center(box_width) + "|")
-        print("+" + "-" * box_width + "+")
+        print_header("BUKA SHIFT KASIR", stats_line="KASIR > PERSIAPAN SHIFT")
 
         now = datetime.datetime.now()
         today = now.strftime("%Y-%m-%d")
         current_hour = now.hour
         normal_shift = "Pagi" if 6 <= current_hour < 14 else "Siang"
 
-        shift_choice = questionary.select(
+        shift_choice = ask_select(
             "Pilih shift kerja kamu sekarang:",
             choices=["1. Pagi (06:00 - 14:00)", "2. Siang (14:00 - 22:00)", "0. Batal / Keluar"]
-        ).ask()
+        )
 
         if shift_choice is None or shift_choice.startswith("0"):
             return None
@@ -101,10 +101,10 @@ def buka_shift(user_session):
         jam_masuk, jam_keluar = SHIFT_HOURS[shift_name]
 
         if shift_name != normal_shift:
-            confirm_time = questionary.confirm(
+            confirm_time = ask_confirm(
                 f"Jam saat ini {now.strftime('%H:%M')} (waktu normal Shift {normal_shift}). Tetap buka Shift {shift_name}?",
                 default=False
-            ).ask()
+            )
             if not confirm_time:
                 continue
 
@@ -113,9 +113,9 @@ def buka_shift(user_session):
         print(f"  Jam Masuk : {now.strftime('%H:%M')}")
 
         while True:
-            kas_input = questionary.text(
+            kas_input = ask_text(
                 "Hitung dan masukkan total uang tunai di laci kasir sekarang (Rp):"
-            ).ask()
+            )
             if kas_input is None:
                 return None
             kas_clean = kas_input.strip().replace(".", "").replace(",", "").replace(" ", "")
@@ -128,10 +128,10 @@ def buka_shift(user_session):
             kas_awal = int(kas_clean)
             break
 
-        ready = questionary.confirm(
+        ready = ask_confirm(
             f"Konfirmasi buka Shift {shift_name} dengan modal {format_currency(kas_awal)}?",
             default=True
-        ).ask()
+        )
         if not ready:
             print("[INFO] Buka shift dibatalkan. Silakan pilih ulang.")
             pause_screen()
@@ -154,10 +154,7 @@ def buka_shift(user_session):
 
 def tutup_shift(shift_session):
     clear_screen()
-    box_width = 46
-    print("\n+" + "-" * box_width + "+")
-    print("|" + "TUTUP SHIFT & REKONSILIASI KAS".center(box_width) + "|")
-    print("+" + "-" * box_width + "+")
+    print_header("TUTUP SHIFT & REKONSILIASI KAS", stats_line="KASIR > TUTUP SHIFT")
 
     now = datetime.datetime.now()
     today = shift_session['tanggal']
@@ -169,7 +166,7 @@ def tutup_shift(shift_session):
         (orders_df['id_kasir'] == kasir_id) &
         (orders_df['waktu'].astype(str).str.startswith(today)) &
         (orders_df['shift'] == shift_session['shift']) &
-        (orders_df['status'] == 'DIBAYAR')
+        (orders_df['waktu'].astype(str) >= shift_session['waktu_buka'])
     ].copy()
 
     total_tunai = 0
@@ -188,13 +185,13 @@ def tutup_shift(shift_session):
     print(f"  Tanggal      : {fmt_date(today)}")
     print(f"  Waktu Buka   : {fmt_date(shift_session['waktu_buka'])}")
     print(f"  Waktu Tutup  : {fmt_date(waktu_tutup)}")
-    print("-" * 44)
+    print("-" * 50)
     print("[INFO] Hitung uang tunai fisik di laci sebelum melihat data sistem.")
 
     while True:
-        fisik_input = questionary.text(
+        fisik_input = ask_text(
             "Masukkan total uang tunai fisik di laci sekarang (Rp):"
-        ).ask()
+        )
         if fisik_input is None or not fisik_input.strip():
             print("[ERROR] Input fisik laci tidak boleh kosong.")
             continue
@@ -257,10 +254,7 @@ def tutup_shift(shift_session):
 
 def register_cashier():
     clear_screen()
-    w = 46
-    print("\n" + "=" * w)
-    print("TAMBAH AKUN KASIR BARU".center(w))
-    print("=" * w)
+    print_header("TAMBAH AKUN KASIR BARU", stats_line="ADMIN > KELOLA AKUN KASIR")
 
     users_df = load_users()
 
@@ -312,7 +306,7 @@ def register_cashier():
             continue
         break
 
-    confirm = questionary.confirm(f"Konfirmasi daftarkan kasir '{username}' ({full_name})?", default=True).ask()
+    confirm = ask_confirm(f"Konfirmasi daftarkan kasir '{username}' ({full_name})?", default=True)
     if not confirm:
         print("[INFO] Pendaftaran kasir dibatalkan.")
         pause_screen()
@@ -338,10 +332,7 @@ def register_cashier():
 
 def login():
     clear_screen()
-    w = 46
-    print("\n" + "=" * w)
-    print("LOGIN STAF KANOPI".center(w))
-    print("=" * w)
+    print_header("LOGIN STAF KANOPI", stats_line="AUTENTIKASI PENGGUNA")
 
     users_df = load_users()
     if users_df.empty:
@@ -383,11 +374,11 @@ def login():
 
     print(f"\n[OK] Login Berhasil. Memvalidasi hak akses...")
     pause_screen()
-    # display_name = user_session['nama'] if user_session['nama'] else user_session['username']
-    # print(f"\n[OK] Login berhasil. Selamat bertugas, {display_name} ({user_session['role']}).")
     return user_session
 
 def change_password(user_session):
+    clear_screen()
+    print_header("GANTI PASSWORD AKUN", stats_line="ADMIN > PENGATURAN KEAMANAN")
     users_df = load_users()
     user_index = users_df['id_user'] == user_session['id_user']
 
@@ -410,7 +401,7 @@ def change_password(user_session):
             continue
         break
 
-    if not questionary.confirm("Konfirmasi simpan password baru?", default=True).ask():
+    if not ask_confirm("Konfirmasi simpan password baru?", default=True):
         print("[INFO] Pengubahan password dibatalkan.")
         pause_screen()
         return False
