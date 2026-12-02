@@ -1,12 +1,14 @@
 import datetime
 import pandas as pd
-import questionary
 from tabulate import tabulate
 from core.utils import (
     clear_screen,
     pause_screen,
     format_currency,
-    fmt_date
+    fmt_date,
+    print_header,
+    ask_select,
+    ask_confirm
 )
 from core.database import (
     load_orders,
@@ -73,7 +75,7 @@ def print_receipt(order_code):
     print(f"{'Uang Diterima':<35} {format_currency(received_val):>14}")
     print(f"{'Kembalian':<35} {format_currency(change_val):>14}")
     print("=" * w)
-    print("Status : [DIBAYAR - LUNAS]".center(w))
+    print("Status : [LUNAS]".center(w))
     print("Terima kasih atas kunjungan Anda.".center(w))
     print("[ Powered by KANOPI POS ]".center(w))
     print("=" * w)
@@ -85,10 +87,7 @@ def view_today_transactions():
     while True:
         clear_screen()
         today_date = datetime.datetime.now().strftime("%Y-%m-%d")
-        box_width = 46
-        print("\n+" + "-" * box_width + "+")
-        print("|" + "[KASIR > TRANSAKSI HARI INI]".center(box_width) + "|")
-        print("+" + "-" * box_width + "+")
+        print_header("TRANSAKSI HARI INI", stats_line="KASIR > RIWAYAT TRANSAKSI")
 
         orders_df = load_orders()
         today_orders = orders_df[orders_df['waktu'].astype(str).str.startswith(today_date)]
@@ -111,23 +110,22 @@ def view_today_transactions():
                 row['nama_pelanggan'],
                 row['tipe_layanan'],
                 format_currency(_safe_int(row['total_harga'])),
-                row['status'],
                 row['metode_pembayaran'] if row['metode_pembayaran'] else "-",
                 row['waktu'].split(" ")[-1] if " " in str(row['waktu']) else row['waktu']
             ])
 
-        headers = ['Kode', 'Pelanggan', 'Tipe', 'Total', 'Status', 'Metode', 'Jam']
-        colalign = ('center', 'left', 'center', 'right', 'center', 'center', 'center')
+        headers = ['Kode', 'Pelanggan', 'Tipe', 'Total', 'Metode', 'Jam']
+        colalign = ('center', 'left', 'center', 'right', 'center', 'center')
         print("\n" + tabulate(table_data, headers=headers, tablefmt='rounded_outline', colalign=colalign))
         print(f"\n  Total Transaksi: {len(today_orders)}")
 
-        subaction = questionary.select(
+        subaction = ask_select(
             "Pilih opsi:",
             choices=[
                 "1. Cetak Ulang Struk Transaksi",
                 "0. Kembali ke Menu Kasir"
             ]
-        ).ask()
+        )
 
         if subaction is None or subaction.startswith("0"):
             return
@@ -138,62 +136,13 @@ def view_today_transactions():
                 for _, row in today_orders.iterrows()
             ]
             choices.append("0. Batal")
-            selected = questionary.select("Pilih transaksi untuk cetak ulang struk:", choices=choices).ask()
+            selected = ask_select("Pilih transaksi untuk cetak ulang struk:", choices=choices)
             if selected and not selected.startswith("0"):
                 order_code = selected.split(" - ")[0].strip()
                 clear_screen()
                 print_receipt(order_code)
                 pause_screen()
-
-def search_transactions():
-    clear_screen()
-    box_width = 46
-    print("\n+" + "-" * box_width + "+")
-    print("|" + "[KASIR > CARI TRANSAKSI]".center(box_width) + "|")
-    print("+" + "-" * box_width + "+")
-
-    orders_df = load_orders()
-    if orders_df.empty:
-        print("\n[INFO] Belum ada data transaksi di sistem.")
-        pause_screen()
-        return
-
-    keyword = questionary.text("Masukkan kode transaksi / nama pelanggan:").ask()
-    if keyword is None or not keyword.strip():
-        return
-
-    clean_kw   = keyword.strip().lower()
-    code_match = orders_df['kode_pesanan'].astype(str).str.lower().str.contains(clean_kw, na=False)
-    name_match = orders_df['nama_pelanggan'].astype(str).str.lower().str.contains(clean_kw, na=False)
-    matched    = orders_df[code_match | name_match]
-
-    if matched.empty:
-        print(f"\n[INFO] Tidak ditemukan transaksi dengan kata kunci '{keyword}'.")
-    else:
-        def _safe_int(val, fallback=0):
-            try:
-                return int(float(str(val).strip()))
-            except (ValueError, TypeError):
-                return fallback
-
-        table_data = []
-        for _, row in matched.iterrows():
-            table_data.append([
-                row['kode_pesanan'],
-                row['nama_pelanggan'],
-                row['tipe_layanan'],
-                format_currency(_safe_int(row['total_harga'])),
-                row['status'],
-                row['metode_pembayaran'] if row['metode_pembayaran'] else "-",
-                fmt_date(row['waktu'])
-            ])
-        headers = ['Kode', 'Pelanggan', 'Tipe', 'Total', 'Status', 'Metode', 'Waktu']
-        colalign = ('center', 'left', 'center', 'right', 'center', 'center', 'center')
-        print(f"\n[OK] Ditemukan {len(matched)} transaksi:")
-        print(tabulate(table_data, headers=headers, tablefmt='rounded_outline', colalign=colalign))
-
-    pause_screen()
-
+                
 def menu_kasir(user_session=None):
     shift_session = buka_shift(user_session)
     if shift_session is None:
@@ -208,33 +157,32 @@ def menu_kasir(user_session=None):
         orders_df = load_orders()
         today_orders = orders_df[
             (orders_df['id_kasir'] == cashier_id) &
-            (orders_df['waktu'].astype(str).str.startswith(today_date)) &
-            (orders_df['status'] == 'DIBAYAR')
+            (orders_df['waktu'].astype(str).str.startswith(today_date))
         ]
         today_count = len(today_orders)
         total_omzet = int(pd.to_numeric(today_orders['total_harga'], errors='coerce').fillna(0).sum()) if not today_orders.empty else 0
 
-        box_width = 46
-        print("\n+" + "-" * box_width + "+")
-        print("|" + "SISTEM KASIR KEDAI KANOPI".center(box_width) + "|")
-        print("|" + f" Kasir  : {cashier_name} [{cashier_id}]".ljust(box_width) + "|")
-        print("|" + f" Shift  : {shift_session['shift']}".ljust(box_width) + "|")
-        print("+" + "-" * box_width + "+")
         stats_str = f"Transaksi: {today_count} | Omzet: {format_currency(total_omzet)}"
-        print("|" + stats_str.center(box_width) + "|")
-        print("+" + "-" * box_width + "+")
+        print_header(
+            "SISTEM KASIR KEDAI KANOPI",
+            subtitle_lines=[
+                f"Kasir : {cashier_name} [{cashier_id}]",
+                f"Shift : {shift_session['shift']}"
+            ],
+            stats_line=stats_str
+        )
 
-        selected = questionary.select(
+        selected = ask_select(
             "Silakan pilih aksi kasir:",
             choices=[
                 "1. Transaksi Penjualan Baru",
                 "2. Riwayat Transaksi Hari Ini",
                 "0. Tutup Shift & Logout"
             ]
-        ).ask()
+        )
 
         if selected is None or selected.startswith("0"):
-            confirmed = questionary.confirm("Konfirmasi tutup shift dan logout dari sesi Kasir?").ask()
+            confirmed = ask_confirm("Konfirmasi tutup shift dan logout dari sesi Kasir?")
             if confirmed:
                 tutup_shift(shift_session)
                 print("\n[INFO] Berhasil logout dari menu kasir.")

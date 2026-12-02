@@ -1,11 +1,14 @@
 import datetime
 import pandas as pd
-import questionary
 from tabulate import tabulate
 from core.utils import (
     clear_screen,
     pause_screen,
-    format_currency
+    format_currency,
+    print_header,
+    ask_select,
+    ask_text,
+    ask_confirm
 )
 from core.database import (
     load_menu,
@@ -52,7 +55,7 @@ def select_menu_from_category(menu_df, category_filter=None):
         )
     choices.append("0. Batal / Kembali")
 
-    selected = questionary.select("Pilih menu yang dipesan:", choices=choices).ask()
+    selected = ask_select("Pilih menu yang dipesan:", choices=choices)
     if selected is None or selected.startswith("0"):
         return None
     return selected.split(" - ")[0].strip()
@@ -78,9 +81,9 @@ def add_menu_item_to_cart(cart, action):
         pause_screen()
         return
 
-    qty_input = questionary.text(
+    qty_input = ask_text(
         f"Jumlah porsi '{matched_row['nama_menu']}' (Tersedia: {max_available}):"
-    ).ask()
+    )
 
     if qty_input is None or not qty_input.strip():
         return
@@ -117,17 +120,17 @@ def edit_cart_item(cart):
         ]
         edit_choices.append("0. Kembali")
 
-        selected_edit = questionary.select("Pilih item yang ingin diubah:", choices=edit_choices).ask()
+        selected_edit = ask_select("Pilih item yang ingin diubah:", choices=edit_choices)
         if selected_edit is None or selected_edit.startswith("0"):
             return
 
         item_index = int(selected_edit.split(".")[0]) - 1
         target = cart[item_index]
 
-        sub_action = questionary.select(
+        sub_action = ask_select(
             f"Atur '{target['nama_menu']}':",
             choices=["Ubah Jumlah Porsi", "Hapus Item dari Keranjang", "0. Batal"]
-        ).ask()
+        )
 
         if sub_action is None or sub_action.startswith("0"):
             return
@@ -136,9 +139,9 @@ def edit_cart_item(cart):
             matched = menu_df_now[menu_df_now['id_menu'] == target['id_menu']]
             max_stok = int(matched['stok'].iloc[0]) if not matched.empty else 0
 
-            new_qty_input = questionary.text(
+            new_qty_input = ask_text(
                 f"Jumlah porsi baru '{target['nama_menu']}' (Maks: {max_stok}, 0 untuk hapus):"
-            ).ask()
+            )
             if new_qty_input is None or not new_qty_input.strip().isdigit():
                 print("\n[ERROR] Masukkan angka yang valid.")
                 pause_screen()
@@ -163,40 +166,38 @@ def edit_cart_item(cart):
 
 def process_checkout(cart, total_amount, user_session, shift_session, receipt_printer):
     clear_screen()
-    print("\n+------------------------------------------+")
-    print("|   [KASIR > PROSES PEMBAYARAN]            |")
-    print("+------------------------------------------+")
+    print_header("PROSES PEMBAYARAN", stats_line="KASIR > CHECKOUT PESANAN")
     print(f"\n  Total Tagihan : {format_currency(total_amount)}")
-    print("-" * 44)
+    print("-" * 50)
 
-    tipe_choice = questionary.select(
+    tipe_choice = ask_select(
         "Pilih tipe layanan:",
         choices=["Dine In (Makan di Tempat)", "Take Away (Bungkus)", "0. Kembali ke Keranjang"]
-    ).ask()
+    )
 
     if tipe_choice is None or tipe_choice.startswith("0"):
         return False
 
     tipe_layanan = "Dine In" if tipe_choice.startswith("Dine") else "Take Away"
 
-    nama_input = questionary.text("Nama Pelanggan (opsional, kosongkan jika tidak ada):").ask()
+    nama_input = ask_text("Nama Pelanggan (opsional, kosongkan jika tidak ada):")
     if nama_input is None:
         return False
     customer_name = nama_input.strip() if nama_input.strip() else "Pelanggan"
 
-    pay_choice = questionary.select(
+    pay_choice = ask_select(
         "Pilih metode pembayaran:",
         choices=["Tunai (Cash)", "QRIS", "0. Kembali"]
-    ).ask()
+    )
 
     if pay_choice is None or pay_choice.startswith("0"):
         return False
 
     if pay_choice.startswith("Tunai"):
         while True:
-            cash_input = questionary.text(
+            cash_input = ask_text(
                 f"Masukkan nominal uang tunai (Minimal {format_currency(total_amount)}):"
-            ).ask()
+            )
             if cash_input is None:
                 return False
             cash_clean = cash_input.strip().replace(".", "").replace(",", "")
@@ -218,14 +219,14 @@ def process_checkout(cart, total_amount, user_session, shift_session, receipt_pr
         print(f"  Uang Diterima : {format_currency(cash_received):>24}")
         print(f"  Kembalian     : {format_currency(change):>24}")
         print("-" * w)
-        if not questionary.confirm("Proses transaksi tunai ini?", default=True).ask():
+        if not ask_confirm("Proses transaksi tunai ini?", default=True):
             print("[INFO] Transaksi ditunda, kembali ke keranjang.")
             pause_screen()
             return False
     else:
         print(f"\n[INFO] Total tagihan QRIS : {format_currency(total_amount)}")
         print("[INFO] Silakan minta pembeli memindai kode QRIS di kasir.")
-        confirmed = questionary.confirm("Konfirmasi dana QRIS telah masuk?").ask()
+        confirmed = ask_confirm("Konfirmasi dana QRIS telah masuk?")
         if not confirmed:
             return False
         payment_method = "QRIS"
@@ -250,7 +251,6 @@ def process_checkout(cart, total_amount, user_session, shift_session, receipt_pr
         'nama_pelanggan': customer_name,
         'tipe_layanan': tipe_layanan,
         'total_harga': str(total_amount),
-        'status': 'DIBAYAR',
         'metode_pembayaran': payment_method,
         'uang_diterima': str(amount_received),
         'kembalian': str(change),
@@ -290,10 +290,7 @@ def run_direct_pos_order(user_session, shift_session, receipt_printer):
         clear_screen()
         total_amount = sum(item['subtotal'] for item in cart)
 
-        box_width = 46
-        print("\n+" + "-" * box_width + "+")
-        print("|" + "[KASIR > TRANSAKSI PENJUALAN BARU]".center(box_width) + "|")
-        print("+" + "-" * box_width + "+")
+        print_header("TRANSAKSI PENJUALAN BARU", stats_line="KASIR > DIRECT POS")
 
         if not cart:
             print("\n[INFO] Keranjang pesanan masih kosong.")
@@ -325,11 +322,11 @@ def run_direct_pos_order(user_session, shift_session, receipt_printer):
             cat_choices.append("Lanjut ke Pembayaran")
         cat_choices.append("0. Batalkan Transaksi")
 
-        action = questionary.select("Pilih aksi:", choices=cat_choices).ask()
+        action = ask_select("Pilih aksi:", choices=cat_choices)
 
         if action is None or action.startswith("0"):
             if cart:
-                confirmed = questionary.confirm("Yakin ingin membatalkan transaksi ini? Keranjang akan dikosongkan.").ask()
+                confirmed = ask_confirm("Yakin ingin membatalkan transaksi ini? Keranjang akan dikosongkan.")
                 if confirmed:
                     print("\n[INFO] Transaksi dibatalkan.")
                     pause_screen()
