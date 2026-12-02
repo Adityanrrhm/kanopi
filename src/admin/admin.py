@@ -1,7 +1,9 @@
-import questionary
 from core.utils import (
     clear_screen,
-    pause_screen
+    pause_screen,
+    print_header,
+    ask_select,
+    ask_confirm
 )
 from core.database import (
     load_menu,
@@ -22,16 +24,14 @@ def menu_admin(user_session=None):
         cashier_count = len(users_df[users_df['role'] == 'kasir'])
         order_count = len(load_orders())
 
-        box_width = 46
-        print("\n+" + "-" * box_width + "+")
-        print("|" + "ADMIN / PEMILIK KEDAI".center(box_width) + "|")
-        print("|" + f" Selamat Bertugas: {admin_name}".ljust(box_width) + "|")
-        print("+" + "-" * box_width + "+")
         stats_str = f"Menu: {menu_count} | Kasir: {cashier_count} | Pesanan: {order_count}"
-        print("|" + stats_str.center(box_width) + "|")
-        print("+" + "-" * box_width + "+")
+        print_header(
+            "ADMIN / PEMILIK KEDAI",
+            subtitle_lines=[f"          Selamat Bertugas : {admin_name}"],
+            stats_line=stats_str
+        )
 
-        selected_menu = questionary.select(
+        selected_menu = ask_select(
             "Silakan pilih menu kelola:",
             choices=[
                 "1. Kelola Katalog Menu (CRUD)",
@@ -40,10 +40,10 @@ def menu_admin(user_session=None):
                 "4. Ganti Password Akun",
                 "0. Logout (Kembali ke Menu Utama)"
             ]
-        ).ask()
+        )
 
         if selected_menu is None or selected_menu.startswith("0"):
-            confirmed = questionary.confirm("Konfirmasi logout dari sesi Admin?").ask()
+            confirmed = ask_confirm("Konfirmasi logout dari sesi Admin?")
             if confirmed:
                 print("\n[INFO] Berhasil logout dari menu admin.")
                 break

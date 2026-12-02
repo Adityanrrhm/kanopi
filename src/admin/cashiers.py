@@ -1,8 +1,10 @@
-import questionary
 from tabulate import tabulate
 from core.utils import (
     clear_screen,
-    pause_screen
+    pause_screen,
+    print_header,
+    ask_select,
+    ask_confirm
 )
 from core.database import load_users
 from auth.auth import (
@@ -14,6 +16,7 @@ from auth.auth import (
 
 def display_cashiers():
     clear_screen()
+    print_header("DAFTAR AKUN KASIR", stats_line="ADMIN > KELOLA AKUN KASIR")
     users_df = load_users()
     cashiers_df = users_df[users_df['role'] == 'kasir']
     if cashiers_df.empty:
@@ -38,6 +41,7 @@ def display_cashiers():
 
 def toggle_cashier_status():
     clear_screen()
+    print_header("UBAH STATUS AKUN KASIR", stats_line="ADMIN > KELOLA AKUN KASIR")
     users_df = load_users()
     cashiers_df = users_df[users_df['role'] == 'kasir']
     if cashiers_df.empty:
@@ -50,10 +54,10 @@ def toggle_cashier_status():
         choices.append(f"{row['id_user']} - {row['username']} ({row['nama']}) [Status: {row['status']}]")
     choices.append("0. Batal / Kembali")
 
-    selected = questionary.select(
+    selected = ask_select(
         "Pilih akun kasir yang ingin diubah statusnya:",
         choices=choices
-    ).ask()
+    )
 
     if selected is None or selected.startswith("0"):
         return
@@ -63,9 +67,9 @@ def toggle_cashier_status():
     current_status = selected_row['status']
     target_status = "nonaktif" if current_status == "aktif" else "aktif"
 
-    confirmed = questionary.confirm(
+    confirmed = ask_confirm(
         f"Ubah status akun '{selected_row['username']}' dari [{current_status}] menjadi [{target_status}]?"
-    ).ask()
+    )
 
     if confirmed:
         update_user_status(selected_id, target_status)
@@ -77,6 +81,7 @@ def toggle_cashier_status():
 
 def admin_reset_cashier_password():
     clear_screen()
+    print_header("RESET PASSWORD KASIR", stats_line="ADMIN > KELOLA AKUN KASIR")
     users_df = load_users()
     cashiers_df = users_df[users_df['role'] == 'kasir']
     if cashiers_df.empty:
@@ -89,10 +94,10 @@ def admin_reset_cashier_password():
         choices.append(f"{row['id_user']} - {row['username']} ({row['nama']})")
     choices.append("0. Batal / Kembali")
 
-    selected = questionary.select(
+    selected = ask_select(
         "Pilih kasir yang ingin direset passwordnya:",
         choices=choices
-    ).ask()
+    )
 
     if selected is None or selected.startswith("0"):
         return
@@ -107,7 +112,7 @@ def admin_reset_cashier_password():
             pause_screen()
             return
 
-        if not questionary.confirm(f"Konfirmasi reset password untuk kasir '{selected_username}'?", default=True).ask():
+        if not ask_confirm(f"Konfirmasi reset password untuk kasir '{selected_username}'?", default=True):
             print("[INFO] Reset password dibatalkan.")
             pause_screen()
             return
@@ -123,12 +128,9 @@ def admin_reset_cashier_password():
 def manage_cashiers():
     while True:
         clear_screen()
-        box_width = 46
-        print("\n+" + "-" * box_width + "+")
-        print("|" + "KELOLA AKUN KASIR".center(box_width) + "|")
-        print("+" + "-" * box_width + "+")
+        print_header("KELOLA AKUN KASIR", stats_line="ADMIN > KELOLA AKUN KASIR")
 
-        choice = questionary.select(
+        choice = ask_select(
             "Pilih operasi akun kasir:",
             choices=[
                 "1. Tampilkan Daftar Kasir",
@@ -137,7 +139,7 @@ def manage_cashiers():
                 "4. Reset Password Kasir",
                 "0. Kembali ke Menu Admin"
             ]
-        ).ask()
+        )
 
         if choice is None or choice.startswith("0"):
             break

@@ -1,5 +1,55 @@
 import os
 import datetime
+import questionary
+
+if os.name == 'nt':
+    os.system('')
+
+import questionary
+
+# Cukup 1 warna utama (Warm Gold/Olive) + abu-abu netral
+RESET = "\033[0m"
+BOLD = "\033[1m"
+PRIMARY = "\033[38;2;212;181;119m"
+BORDER = "\033[38;2;115;100;72m"
+DIM = "\033[38;2;148;163;184m"
+
+APP_STYLE = questionary.Style([
+    ("qmark", "fg:#D4B577 bold"),
+    ("question", "fg:#ffffff bold"),
+    ("answer", "fg:#D4B577 bold"),
+    ("pointer", "fg:#D4B577 bold"),
+    ("highlighted", "fg:#1e1e2e bg:#D4B577 bold"),
+    ("selected", "fg:#D4B577"),
+    ("separator", "fg:#475569"),
+    ("instruction", "fg:#64748b italic"),
+    ("text", "fg:#cbd5e1"),
+    ("disabled", "fg:#475569 italic"),
+])
+
+def print_header(title, subtitle_lines=None, stats_line=None, width=50):
+    print(f"\n{BORDER}╭{'─' * width}╮{RESET}")
+    print(f"{BORDER}│{RESET}{BOLD}{PRIMARY}{title[:width].center(width)}{RESET}{BORDER}│{RESET}")
+    
+    if subtitle_lines:
+        for line in subtitle_lines:
+            text = f" {line}"[:width]
+            print(f"{BORDER}│{RESET}{DIM}{text.ljust(width)}{RESET}{BORDER}│{RESET}")
+            
+    if stats_line:
+        print(f"{BORDER}├{'─' * width}┤{RESET}")
+        print(f"{BORDER}│{RESET}{stats_line[:width].center(width)}{BORDER}│{RESET}")
+        
+    print(f"{BORDER}╰{'─' * width}╯{RESET}")
+
+def ask_select(message, choices, **kwargs):
+    return questionary.select(message, choices=choices, style=APP_STYLE, **kwargs).ask()
+
+def ask_text(message, **kwargs):
+    return questionary.text(message, style=APP_STYLE, **kwargs).ask()
+
+def ask_confirm(message, **kwargs):
+    return questionary.confirm(message, style=APP_STYLE, **kwargs).ask()
 
 def clear_screen():
     os.system('cls' if os.name == 'nt' else 'clear')

@@ -1,6 +1,5 @@
 import sys
-import questionary
-from core.utils import clear_screen, pause_screen
+from core.utils import clear_screen, pause_screen, print_header, ask_select
 from auth.auth import login
 from admin.admin import menu_admin
 from kasir.kasir import menu_kasir
@@ -8,20 +7,19 @@ from kasir.kasir import menu_kasir
 def main_menu():
     while True:
         clear_screen()
-        box_width = 46
-        print("\n+" + "-" * box_width + "+")
-        print("|" + "KANOPI - POS KEDAI KULINER".center(box_width) + "|")
-        print("|" + "Sistem Kasir & Inventori Kedai UMKM".center(box_width) + "|")
-        print("+" + "-" * box_width + "+")
+        print_header(
+            "KANOPI - POS KEDAI KULINER",
+            stats_line="Sistem Kasir & Inventori Kedai UMKM"
+        )
 
-        selected_option = questionary.select(
+        selected_option = ask_select(
             "Silakan pilih opsi masuk:",
             choices=[
                 "1. Masuk sebagai Kasir / Karyawan",
                 "2. Masuk sebagai Pemilik Kedai (Admin)",
                 "0. Keluar Aplikasi"
             ]
-        ).ask()
+        )
 
         if selected_option is None or selected_option.startswith("0"):
             print("\n[INFO] Terima kasih telah menggunakan KANOPI POS Kedai. Sampai jumpa.")
