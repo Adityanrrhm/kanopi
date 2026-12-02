@@ -1,12 +1,14 @@
 import pandas as pd
-import questionary
 from tabulate import tabulate
 from core.utils import (
     clear_screen,
     pause_screen,
     format_currency,
     fmt_date,
-    parse_date_input
+    parse_date_input,
+    print_header,
+    ask_select,
+    ask_text
 )
 from core.database import (
     load_orders,
@@ -16,6 +18,7 @@ from core.database import (
 
 def view_all_transactions():
     clear_screen()
+    print_header("SEMUA RIWAYAT TRANSAKSI", stats_line="ADMIN > LAPORAN PENJUALAN")
     orders_df = load_orders()
     if orders_df.empty:
         print("\n[INFO] Belum ada riwayat transaksi.")
@@ -33,33 +36,33 @@ def view_all_transactions():
             row['nama_pelanggan'] if row['nama_pelanggan'] else "-",
             row['tipe_layanan'],
             format_currency(total_val),
-            row['status'],
             row['metode_pembayaran'] if row['metode_pembayaran'] else "-",
             fmt_date(row['waktu'])
         ])
 
-    table_headers = ['Kode Pesanan', 'Pelanggan', 'Tipe Layanan', 'Total', 'Status', 'Metode', 'Waktu']
-    colalign = ('center', 'left', 'center', 'right', 'center', 'center', 'center')
+    table_headers = ['Kode Pesanan', 'Pelanggan', 'Tipe Layanan', 'Total', 'Metode', 'Waktu']
+    colalign = ('center', 'left', 'center', 'right', 'center', 'center')
     print("\n" + tabulate(table_data, headers=table_headers, tablefmt='rounded_outline', colalign=colalign))
     pause_screen()
 
 def filter_transactions():
     while True:
         clear_screen()
+        print_header("FILTER RIWAYAT TRANSAKSI", stats_line="ADMIN > LAPORAN PENJUALAN")
         orders_df = load_orders()
         if orders_df.empty:
             print("\n[INFO] Belum ada riwayat transaksi.")
             pause_screen()
             return
 
-        filter_choice = questionary.select(
+        filter_choice = ask_select(
             "Pilih jenis filter:",
             choices=[
                 "1. Berdasarkan Tanggal",
                 "2. Berdasarkan Kasir",
                 "0. Batal / Kembali"
             ]
-        ).ask()
+        )
 
         if filter_choice is None or filter_choice.startswith("0"):
             return
@@ -68,7 +71,7 @@ def filter_transactions():
 
         if filter_choice.startswith("1"):
             while True:
-                date_input = questionary.text("Masukkan tanggal (format: DD-MM-YYYY):").ask()
+                date_input = ask_text("Masukkan tanggal (format: DD-MM-YYYY):")
                 if date_input is None or not date_input.strip():
                     break
                 iso_date = parse_date_input(date_input.strip())
@@ -90,7 +93,7 @@ def filter_transactions():
                 for _, row in kasirs_df.iterrows()
             ]
             kasir_choices.append("0. Batal / Kembali")
-            selected_kasir = questionary.select("Pilih kasir:", choices=kasir_choices).ask()
+            selected_kasir = ask_select("Pilih kasir:", choices=kasir_choices)
             if selected_kasir is None or selected_kasir.startswith("0"):
                 continue
             selected_kasir_id = selected_kasir.split(" - ")[0].strip()
@@ -113,31 +116,28 @@ def filter_transactions():
                     row['nama_pelanggan'] if row['nama_pelanggan'] else "-",
                     row['tipe_layanan'],
                     format_currency(total_val),
-                    row['status'],
                     row['metode_pembayaran'] if row['metode_pembayaran'] else "-",
                     fmt_date(row['waktu'])
                 ])
-            table_headers = ['Kode Pesanan', 'Pelanggan', 'Tipe Layanan', 'Total', 'Status', 'Metode', 'Waktu']
-            colalign = ('center', 'left', 'center', 'right', 'center', 'center', 'center')
+            table_headers = ['Kode Pesanan', 'Pelanggan', 'Tipe Layanan', 'Total', 'Metode', 'Waktu']
+            colalign = ('center', 'left', 'center', 'right', 'center', 'center')
             print(f"\n[OK] Ditemukan {len(filtered_df)} transaksi:")
             print(tabulate(table_data, headers=table_headers, tablefmt='rounded_outline', colalign=colalign))
 
         pause_screen()
-        filter_transactions()
+    filter_transactions()
 
 def sales_summary():
     clear_screen()
+    print_header("RINGKASAN REKAP PENJUALAN", stats_line="ADMIN > LAPORAN PENJUALAN")
     orders_df = load_orders()
 
-    paid_orders = orders_df[orders_df['status'] == 'DIBAYAR']
-    cancelled_orders = orders_df[orders_df['status'] == 'BATAL']
-
-    if paid_orders.empty:
-        print("\n[INFO] Belum ada transaksi yang berstatus DIBAYAR.")
+    if orders_df.empty:
+        print("\n[INFO] Belum ada data transaksi.")
         pause_screen()
         return
 
-    paid_orders = paid_orders.copy()
+    paid_orders = orders_df.copy()
     paid_orders['total_harga'] = pd.to_numeric(paid_orders['total_harga'], errors='coerce').fillna(0)
 
     total_revenue = paid_orders['total_harga'].sum()
@@ -148,25 +148,19 @@ def sales_summary():
     total_cash = cash_orders['total_harga'].sum()
     total_qris = qris_orders['total_harga'].sum()
 
-    w = 48
+    w = 50
     print("\n" + "=" * w)
-    print("RINGKASAN REKAP PENJUALAN".center(w))
-    print("=" * w)
-    print(f"  Total Transaksi Berhasil : {str(total_transactions) + ' transaksi':>19}")
-    print(f"  Transaksi Dibatalkan     : {str(len(cancelled_orders)) + ' transaksi':>19}")
+    print(f"  Total Transaksi          : {str(total_transactions) + ' transaksi':>21}")
     print("-" * w)
-    print(f"  Total Omzet              : {format_currency(total_revenue):>19}")
-    print(f"  Pendapatan Tunai (Laci)  : {format_currency(total_cash):>19}")
-    print(f"  Pendapatan QRIS          : {format_currency(total_qris):>19}")
+    print(f"  Total Omzet              : {format_currency(total_revenue):>21}")
+    print(f"  Pendapatan Tunai (Laci)  : {format_currency(total_cash):>21}")
+    print(f"  Pendapatan QRIS          : {format_currency(total_qris):>21}")
     print("=" * w)
     pause_screen()
 
 def view_shift_selisih_report():
     clear_screen()
-    box_width = 46
-    print("\n+" + "-" * box_width + "+")
-    print("|" + "REKAP SELISIH KAS SHIFT".center(box_width) + "|")
-    print("+" + "-" * box_width + "+")
+    print_header("REKAP SELISIH KAS SHIFT", stats_line="ADMIN > AUDIT SHIFT KASIR")
 
     rekap_df = load_rekap_shift()
     if rekap_df.empty:
@@ -223,12 +217,9 @@ def view_shift_selisih_report():
 def manage_reports():
     while True:
         clear_screen()
-        box_width = 46
-        print("\n+" + "-" * box_width + "+")
-        print("|" + "LAPORAN & RIWAYAT PENJUALAN".center(box_width) + "|")
-        print("+" + "-" * box_width + "+")
+        print_header("LAPORAN & RIWAYAT PENJUALAN", stats_line="ADMIN > LAPORAN & AUDIT")
 
-        choice = questionary.select(
+        choice = ask_select(
             "Pilih menu laporan:",
             choices=[
                 "1. Lihat Semua Riwayat Transaksi",
@@ -237,7 +228,7 @@ def manage_reports():
                 "4. Rekap Selisih Kas Shift Kasir",
                 "0. Kembali ke Menu Admin"
             ]
-        ).ask()
+        )
 
         if choice is None or choice.startswith("0"):
             break
