@@ -16,7 +16,7 @@ MENU_COLUMNS = ['id_menu', 'nama_menu', 'kategori', 'harga', 'stok']
 USERS_COLUMNS = ['id_user', 'username', 'password', 'role', 'nama', 'no_hp', 'status']
 ORDERS_COLUMNS = [
     'kode_pesanan', 'nama_pelanggan', 'tipe_layanan', 'total_harga',
-    'status', 'metode_pembayaran', 'uang_diterima', 'kembalian',
+    'metode_pembayaran', 'uang_diterima', 'kembalian',
     'id_kasir', 'shift', 'waktu'
 ]
 ORDER_DETAILS_COLUMNS = ['kode_pesanan', 'id_menu', 'nama_menu', 'harga_satuan', 'jumlah', 'subtotal']
