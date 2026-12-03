@@ -1,1 +1,7 @@
 kode_pesanan,nama_pelanggan,tipe_layanan,total_harga,metode_pembayaran,uang_diterima,kembalian,id_kasir,shift,waktu
+TRX-20261203-001,adit,Dine In,170000,QRIS,170000,0,USR-002,Siang,2026-12-03 00:32
+TRX-20261203-002,someone,Take Away,110000,TUNAI,150000,40000,USR-002,Siang,2026-12-03 00:34
+TRX-20261203-003,Adit,Dine In,80000,QRIS,80000,0,USR-003,Pagi,2026-12-03 10:41
+TRX-20261203-004,adit cuy,Dine In,24000,TUNAI,30000,6000,USR-003,Pagi,2026-12-03 11:38
+TRX-20261203-005,Pelanggan,Dine In,75000,TUNAI,80000,5000,USR-003,Pagi,2026-12-03 22:18:32
+TRX-20261203-006,adit,Dine In,8000,QRIS,8000,0,USR-003,Pagi,2026-12-03 22:21:26
