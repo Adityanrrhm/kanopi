@@ -22,8 +22,7 @@ Aplikasi ini menggunakan **Python 3**, **Pandas**, **Questionary**, dan **Tabula
   - Pembayaran **TUNAI** (validasi uang mencukupi + hitung kembalian otomatis) atau **QRIS** (konfirmasi nominal masuk rekening).
   - Mutasi pengurangan stok otomatis di `menu.csv` saat pembayaran berhasil.
   - Pencetakan struk termal resmi kedai dengan lebar presisi 50 karakter.
-- **Riwayat & Cetak Ulang Struk:** Memantau transaksi hari ini dan mencetak ulang nota pelanggan.
-- **Pencarian Transaksi:** Pencarian cepat berdasarkan kode pesanan (`TRX-xxx`) atau nama pelanggan (*case-insensitive*).
+- **Riwayat & Cetak Ulang Struk:** Memantau transaksi hari ini milik kasir yang sedang login dan mencetak ulang nota pelanggan.
 - **Tutup Shift & Rekonsiliasi Kas (*Blind Cash Count*):**
   - Kasir menghitung uang fisik laci tanpa melihat rekap sistem terlebih dahulu (*blind count*).
   - Sistem mengalkulasi:
@@ -35,7 +34,7 @@ Aplikasi ini menggunakan **Python 3**, **Pandas**, **Questionary**, dan **Tabula
 ### 2. Panel Manajerial Pemilik Kedai (Admin)
 - **Manajemen Katalog Menu (CRUD):**
   - Penambahan menu baru dengan auto-ID `MNU-xxx` dan validasi nama unik.
-  - Pembaruan nama menu, kategori, harga satuan, dan penambahan stok porsi.
+  - Pembaruan nama menu (dengan validasi duplikasi), kategori, harga satuan, dan jumlah stok porsi.
   - Penghapusan menu dengan dialog konfirmasi aman.
   - Pencarian menu interaktif (berdasarkan ID atau nama).
 - **Tata Kelola Akun Kasir:**
@@ -45,8 +44,9 @@ Aplikasi ini menggunakan **Python 3**, **Pandas**, **Questionary**, dan **Tabula
 - **Laporan & Rekapitulasi Kas:**
   - Melihat seluruh histori transaksi kedai dengan waktu berformat standar Indonesia (`DD-MM-YYYY HH:MM`).
   - Filter transaksi berdasarkan tanggal tertentu (`DD-MM-YYYY`) atau berdasarkan staf kasir spesifik.
-  - Ringkasan omzet kedai: total transaksi lunas vs batal, total omzet, pendapatan tunai laci, dan pendapatan QRIS.
+  - Ringkasan omzet kedai: total transaksi, total omzet, pendapatan tunai laci, dan pendapatan QRIS.
   - **Laporan Rekap Selisih Kas Shift Kasir:** Audit fisik laci per sesi kerja kasir, mendeteksi selisih uang dengan penanda `[!]`.
+- **Ganti Password Akun:** Admin dapat memperbarui password akunnya secara mandiri dengan validasi password lama dan format password baru.
 
 ---
 
@@ -64,11 +64,11 @@ kanopi/
 ├── src/                          # Kode sumber aplikasi (arsitektur prosedural)
 │   ├── core/                     # Infrastruktur utilitas & I/O CSV terpusat
 │   │   ├── database.py           # Path konfigurasi, skema kolom, fungsi load/save
-│   │   └── utils.py              # format_currency, fmt_date, parse_date, ID generator
+│   │   └── utils.py              # print_header, APP_STYLE, ask_*, format_currency, fmt_date, ID generator
 │   ├── auth/
 │   │   └── auth.py               # Autentikasi, buka/tutup shift, manajemen password
 │   ├── kasir/
-│   │   ├── kasir.py              # Dashboard harian kasir, print_receipt, search
+│   │   ├── kasir.py              # Dashboard harian kasir, riwayat hari ini, print_receipt
 │   │   └── order_flow.py         # Logika keranjang belanja Direct POS & checkout
 │   ├── admin/
 │   │   ├── admin.py              # Router dashboard utama admin
@@ -77,7 +77,6 @@ kanopi/
 │   │   └── reports.py            # Laporan omzet, filter transaksi, rekap shift
 │   └── main.py                   # Titik masuk utama aplikasi (Entry Point)
 │
-├── kanopi_documentation.html     # Dokumentasi teknis lengkap & panduan arsitektur
 ├── requirement.txt               # Dependensi pustaka eksternal Python
 └── README.md                     # Ringkasan informasi repositori
 ```
@@ -90,7 +89,7 @@ kanopi/
 | :--- | :--- | :--- |
 | `database/users.csv` | `id_user`, `username`, `password`, `role`, `nama`, `no_hp`, `status` | `id_user` (`USR-xxx`) |
 | `database/menu.csv` | `id_menu`, `nama_menu`, `kategori`, `harga`, `stok` | `id_menu` (`MNU-xxx`) |
-| `database/riwayat_pesanan.csv` | `kode_pesanan`, `nama_pelanggan`, `tipe_layanan`, `total_harga`, `status`, `metode_pembayaran`, `uang_diterima`, `kembalian`, `id_kasir`, `shift`, `waktu` | `kode_pesanan` (`TRX-YYYYMMDD-xxx`) |
+| `database/riwayat_pesanan.csv` | `kode_pesanan`, `nama_pelanggan`, `tipe_layanan`, `total_harga`, `metode_pembayaran`, `uang_diterima`, `kembalian`, `id_kasir`, `shift`, `waktu` | `kode_pesanan` (`TRX-YYYYMMDD-xxx`) |
 | `database/detail_pesanan.csv` | `kode_pesanan`, `id_menu`, `nama_menu`, `harga_satuan`, `jumlah`, `subtotal` | Relasi FK ke `kode_pesanan` & `id_menu` |
 | `database/rekap_shift.csv` | `id_rekap`, `id_kasir`, `nama_kasir`, `tanggal`, `shift`, `kas_awal`, `total_tunai`, `total_qris`, `seharusnya_laci`, `fisik_laci`, `selisih`, `waktu_buka`, `waktu_tutup` | `id_rekap` (`RKP-xxx`) |
 
@@ -136,7 +135,7 @@ Jika berkas `database/users.csv` belum ada, sistem akan membuat data awal beriku
 
 | Peran Pengguna | Username | Password | Keterangan |
 | :--- | :--- | :--- | :--- |
-| **Admin / Pemilik Kedai** | `aditya` | `a000000` | Akses penuh manajemen menu, staf, laporan omzet, & audit shift. |
-| **Kasir** | `aditkasir` | `ak000000` | Akses operasional buka/tutup shift, transaksi POS, & cetak struk. |
+| **Admin / Pemilik Kedai** | `aditya` | `admin000000` | Akses penuh manajemen menu, staf, laporan omzet, & audit shift. |
+| **Kasir** | `aditkasir` | `kasir000000` | Akses operasional buka/tutup shift, transaksi POS, & cetak struk. |
 
 ---
