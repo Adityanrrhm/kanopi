@@ -33,7 +33,7 @@ def main_menu():
                     pause_screen()
                     menu_kasir(user_session)
                 else:
-                    print("\n[ERROR] Role pengguna tidak valid.")
+                    print("\n[ERROR] Hak akses role pengguna tidak valid.")
                     pause_screen()
         elif selected_option.startswith("2"):
             user_session = login()
@@ -44,7 +44,7 @@ def main_menu():
                     pause_screen()
                     menu_admin(user_session)
                 else:
-                    print("\n[ERROR] Role pengguna tidak valid.")
+                    print("\n[ERROR] Hak akses role pengguna tidak valid.")
                     pause_screen()
 
 if __name__ == "__main__":

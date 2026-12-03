@@ -145,7 +145,7 @@ def buka_shift(user_session):
             'jam_masuk': jam_masuk,
             'jam_keluar': jam_keluar,
             'kas_awal': kas_awal,
-            'waktu_buka': now.strftime("%Y-%m-%d %H:%M"),
+            'waktu_buka': now.strftime("%Y-%m-%d %H:%M:%S"),
         }
 
         print(f"\n[OK] Shift '{shift_name}' berhasil dibuka.")
@@ -159,12 +159,11 @@ def tutup_shift(shift_session):
     now = datetime.datetime.now()
     today = shift_session['tanggal']
     kasir_id = shift_session['id_kasir']
-    waktu_tutup = now.strftime("%Y-%m-%d %H:%M")
+    waktu_tutup = now.strftime("%Y-%m-%d %H:%M:%S")
 
     orders_df = load_orders()
     shift_orders = orders_df[
         (orders_df['id_kasir'] == kasir_id) &
-        (orders_df['waktu'].astype(str).str.startswith(today)) &
         (orders_df['shift'] == shift_session['shift']) &
         (orders_df['waktu'].astype(str) >= shift_session['waktu_buka'])
     ].copy()

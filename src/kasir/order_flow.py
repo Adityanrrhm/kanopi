@@ -81,22 +81,25 @@ def add_menu_item_to_cart(cart, action):
         pause_screen()
         return
 
-    qty_input = ask_text(
-        f"Jumlah porsi '{matched_row['nama_menu']}' (Tersedia: {max_available}):"
-    )
+    while True:
+        qty_input = ask_text(
+            f"Jumlah porsi '{matched_row['nama_menu']}' (Tersedia: {max_available}):"
+        )
 
-    if qty_input is None or not qty_input.strip():
-        return
-    if not qty_input.strip().isdigit() or int(qty_input.strip()) <= 0:
-        print("\n[ERROR] Jumlah porsi harus berupa angka positif.")
-        pause_screen()
-        return
+        if qty_input is None:
+            return
+        if not qty_input.strip():
+            print("[ERROR] Jumlah porsi tidak boleh kosong.")
+            continue
+        if not qty_input.strip().isdigit() or int(qty_input.strip()) <= 0:
+            print("[ERROR] Jumlah porsi harus berupa angka positif.")
+            continue
 
-    qty_val = int(qty_input.strip())
-    if qty_val > max_available:
-        print(f"\n[ERROR] Melebihi stok tersisa ({max_available} porsi).")
-        pause_screen()
-        return
+        qty_val = int(qty_input.strip())
+        if qty_val > max_available:
+            print(f"[ERROR] Melebihi stok tersisa ({max_available} porsi).")
+            continue
+        break
 
     if cart_item:
         cart_item['jumlah'] += qty_val
@@ -139,26 +142,28 @@ def edit_cart_item(cart):
             matched = menu_df_now[menu_df_now['id_menu'] == target['id_menu']]
             max_stok = int(matched['stok'].iloc[0]) if not matched.empty else 0
 
-            new_qty_input = ask_text(
-                f"Jumlah porsi baru '{target['nama_menu']}' (Maks: {max_stok}, 0 untuk hapus):"
-            )
-            if new_qty_input is None or not new_qty_input.strip().isdigit():
-                print("\n[ERROR] Masukkan angka yang valid.")
+            while True:
+                new_qty_input = ask_text(
+                    f"Jumlah porsi baru '{target['nama_menu']}' (Maks: {max_stok}, 0 untuk hapus):"
+                )
+                if new_qty_input is None:
+                    break
+                if not new_qty_input.strip().isdigit():
+                    print("[ERROR] Masukkan angka yang valid.")
+                    continue
+                new_qty = int(new_qty_input.strip())
+                if new_qty > max_stok:
+                    print(f"[ERROR] Melebihi stok yang tersedia ({max_stok} porsi).")
+                    continue
+                if new_qty == 0:
+                    cart.pop(item_index)
+                    print(f"\n[OK] '{target['nama_menu']}' dihapus dari keranjang.")
+                else:
+                    target['jumlah'] = new_qty
+                    target['subtotal'] = new_qty * target['harga']
+                    print(f"\n[OK] Porsi diubah menjadi {new_qty}x.")
                 pause_screen()
-                return
-            new_qty = int(new_qty_input.strip())
-            if new_qty > max_stok:
-                print(f"\n[ERROR] Melebihi stok yang tersedia ({max_stok} porsi).")
-                pause_screen()
-                return
-            if new_qty == 0:
-                cart.pop(item_index)
-                print(f"\n[OK] '{target['nama_menu']}' dihapus dari keranjang.")
-            else:
-                target['jumlah'] = new_qty
-                target['subtotal'] = new_qty * target['harga']
-                print(f"\n[OK] Porsi diubah menjadi {new_qty}x.")
-            pause_screen()
+                break
         elif sub_action.startswith("Hapus"):
             cart.pop(item_index)
             print(f"\n[OK] '{target['nama_menu']}' dihapus dari keranjang.")
@@ -200,7 +205,7 @@ def process_checkout(cart, total_amount, user_session, shift_session, receipt_pr
             )
             if cash_input is None:
                 return False
-            cash_clean = cash_input.strip().replace(".", "").replace(",", "")
+            cash_clean = cash_input.strip().replace(".", "").replace(",", "").replace(" ", "")
             if not cash_clean.isdigit():
                 print("[ERROR] Masukkan nominal angka yang valid.")
                 continue
@@ -243,7 +248,7 @@ def process_checkout(cart, total_amount, user_session, shift_session, receipt_pr
     order_code = generate_order_code()
     cashier_id = user_session['id_user']
     shift_id = shift_session.get('shift', '') if shift_session else ''
-    transaction_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    transaction_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     orders_df = load_orders()
     new_order = {

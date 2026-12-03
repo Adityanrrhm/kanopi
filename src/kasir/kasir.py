@@ -83,14 +83,18 @@ def print_receipt(order_code):
 def direct_pos_order(user_session, shift_session):
     run_direct_pos_order(user_session, shift_session, print_receipt)
 
-def view_today_transactions():
+def view_today_transactions(user_session=None):
+    cashier_id = user_session.get('id_user') if user_session else None
     while True:
         clear_screen()
         today_date = datetime.datetime.now().strftime("%Y-%m-%d")
         print_header("TRANSAKSI HARI INI", stats_line="KASIR > RIWAYAT TRANSAKSI")
 
         orders_df = load_orders()
-        today_orders = orders_df[orders_df['waktu'].astype(str).str.startswith(today_date)]
+        mask = orders_df['waktu'].astype(str).str.startswith(today_date)
+        if cashier_id:
+            mask = mask & (orders_df['id_kasir'] == cashier_id)
+        today_orders = orders_df[mask]
 
         if today_orders.empty:
             print("\n[INFO] Belum ada transaksi pada hari ini.")
@@ -111,7 +115,7 @@ def view_today_transactions():
                 row['tipe_layanan'],
                 format_currency(_safe_int(row['total_harga'])),
                 row['metode_pembayaran'] if row['metode_pembayaran'] else "-",
-                row['waktu'].split(" ")[-1] if " " in str(row['waktu']) else row['waktu']
+                row['waktu'].split(" ")[-1][:5] if " " in str(row['waktu']) else row['waktu']
             ])
 
         headers = ['Kode', 'Pelanggan', 'Tipe', 'Total', 'Metode', 'Jam']
@@ -162,7 +166,7 @@ def menu_kasir(user_session=None):
         today_count = len(today_orders)
         total_omzet = int(pd.to_numeric(today_orders['total_harga'], errors='coerce').fillna(0).sum()) if not today_orders.empty else 0
 
-        stats_str = f"Transaksi: {today_count} | Omzet: {format_currency(total_omzet)}"
+        stats_str = f"Hari Ini: {today_count} Trx | Omzet: {format_currency(total_omzet)}"
         print_header(
             "SISTEM KASIR KEDAI KANOPI",
             subtitle_lines=[
@@ -191,4 +195,4 @@ def menu_kasir(user_session=None):
         elif selected.startswith("1"):
             direct_pos_order(user_session, shift_session)
         elif selected.startswith("2"):
-            view_today_transactions()
+            view_today_transactions(user_session)
